@@ -344,18 +344,43 @@ export default function AppAluno() {
     }
   };
 
+  // Determina qual arte deve estar visível no fundo (sem desmontar as imagens)
+  const activeBgUrl =
+    screen === 'login'
+      ? ARTE_1_URL
+      : screen === 'avatar'
+      ? ARTE_3_URL
+      : screen === 'territories' || screen === 'trail'
+      ? ARTE_2_URL
+      : ARTE_4_URL;
+
+  const renderFixedBackground = () => (
+    <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-stone-950">
+      {[ARTE_1_URL, ARTE_2_URL, ARTE_3_URL, ARTE_4_URL].map((url) => (
+        <img
+          key={url}
+          src={url}
+          alt=""
+          loading="eager"
+          decoding="sync"
+          className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-300 ${
+            activeBgUrl === url ? 'opacity-100' : 'opacity-0'
+          }`}
+        />
+      ))}
+    </div>
+  );
+
   // =========================================================================
   // TELA: LOGIN DO ALUNO
   // =========================================================================
   if (screen === 'login') {
     return (
-      <div
-        className="min-h-screen w-full bg-stone-950 bg-cover bg-center flex items-center justify-center p-4"
-        style={{ backgroundImage: `url('${ARTE_1_URL}')` }}
-      >
+      <div className="relative min-h-screen w-full flex items-center justify-center p-4">
+        {renderFixedBackground()}
         <form
           onSubmit={handleStudentLogin}
-          className="relative w-full max-w-[440px] bg-gradient-to-b from-[#2b261d]/95 via-[#1f1b14]/95 to-[#17140f]/95 backdrop-blur-md border-2 border-[#a8894c]/85 rounded-lg p-7 sm:p-9 shadow-[0_24px_60px_rgba(0,0,0,0.85),inset_0_0_24px_rgba(0,0,0,0.7)] space-y-5 text-[#f3dfb1]"
+          className="relative z-10 w-full max-w-[440px] bg-gradient-to-b from-[#2b261d]/95 via-[#1f1b14]/95 to-[#17140f]/95 backdrop-blur-md border-2 border-[#a8894c]/85 rounded-lg p-7 sm:p-9 shadow-[0_24px_60px_rgba(0,0,0,0.85),inset_0_0_24px_rgba(0,0,0,0.7)] space-y-5 text-[#f3dfb1]"
         >
           <div className="pointer-events-none absolute inset-[6px] border border-[#c8a052]/40 rounded-[4px]" />
 
@@ -458,11 +483,9 @@ export default function AppAluno() {
         )
       : [];
     return (
-      <div
-        className="min-h-screen w-full bg-stone-950 bg-cover bg-center flex items-center justify-center p-4"
-        style={{ backgroundImage: `url('${ARTE_4_URL}')` }}
-      >
-        <div className="w-full max-w-xl bg-stone-950/80 backdrop-blur-md border border-amber-500/40 rounded-3xl p-6 sm:p-8 shadow-2xl text-amber-50 space-y-6">
+      <div className="relative min-h-screen w-full flex items-center justify-center p-4">
+        {renderFixedBackground()}
+        <div className="relative z-10 w-full max-w-xl bg-stone-950/80 backdrop-blur-md border border-amber-500/40 rounded-3xl p-6 sm:p-8 shadow-2xl text-amber-50 space-y-6">
           <div className="text-center space-y-2">
             <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-xs font-semibold uppercase">
               <CheckCircle2 className="w-4 h-4" />
@@ -641,11 +664,9 @@ export default function AppAluno() {
     const activeCfg = elementConfigs[selectedElement] || elementConfigs['Raízes'];
 
     return (
-      <div
-        className="min-h-screen w-full bg-stone-950 bg-cover bg-center flex items-center justify-center p-4"
-        style={{ backgroundImage: `url('${ARTE_3_URL}')` }}
-      >
-        <div className="w-full max-w-lg bg-stone-950/88 backdrop-blur-md border border-amber-500/40 rounded-3xl p-6 shadow-2xl text-amber-50 space-y-5">
+      <div className="relative min-h-screen w-full flex items-center justify-center p-4">
+        {renderFixedBackground()}
+        <div className="relative z-10 w-full max-w-lg bg-stone-950/88 backdrop-blur-md border border-amber-500/40 rounded-3xl p-6 shadow-2xl text-amber-50 space-y-5">
           <div className="text-center space-y-1">
             <h2 className="text-2xl font-bold text-amber-300">Escolha seu Elemento</h2>
             <p className="text-xs sm:text-sm text-amber-100/75">
@@ -787,11 +808,9 @@ export default function AppAluno() {
       !Array.isArray(subj.allowedClasses) ? true : subj.allowedClasses.includes(selectedClassId)
     );
     return (
-      <div
-        className="min-h-screen w-full bg-stone-950 bg-cover bg-center p-4 sm:p-6 flex flex-col items-center"
-        style={{ backgroundImage: `url('${ARTE_2_URL}')` }}
-      >
-        <div className="w-full max-w-4xl space-y-6">
+      <div className="relative min-h-screen w-full p-4 sm:p-6 flex flex-col items-center">
+        {renderFixedBackground()}
+        <div className="relative z-10 w-full max-w-4xl space-y-6">
           <div className="flex items-center justify-between bg-stone-950/80 backdrop-blur-md border border-amber-500/40 rounded-2xl px-4 py-3">
             <button
               type="button"
@@ -859,11 +878,9 @@ export default function AppAluno() {
     });
 
     return (
-      <div
-        className="min-h-screen w-full bg-stone-950 bg-cover bg-center p-4 sm:p-6 flex flex-col items-center"
-        style={{ backgroundImage: `url('${ARTE_2_URL}')` }}
-      >
-        <div className="w-full max-w-4xl bg-stone-950/88 backdrop-blur-md border border-amber-500/40 rounded-3xl p-5 sm:p-6 shadow-2xl text-amber-50 space-y-5">
+      <div className="relative min-h-screen w-full p-4 sm:p-6 flex flex-col items-center">
+        {renderFixedBackground()}
+        <div className="relative z-10 w-full max-w-4xl bg-stone-950/88 backdrop-blur-md border border-amber-500/40 rounded-3xl p-5 sm:p-6 shadow-2xl text-amber-50 space-y-5">
           <div className="flex items-center justify-between">
             <button
               type="button"
@@ -928,8 +945,9 @@ export default function AppAluno() {
   // =========================================================================
   if (screen === 'tasks') {
     return (
-      <div className="min-h-screen w-full bg-stone-950 bg-cover bg-center p-4 flex items-center justify-center" style={{ backgroundImage: `url('${ARTE_4_URL}')` }}>
-        <div className="w-full max-w-lg bg-stone-950/85 backdrop-blur-md border border-amber-500/40 rounded-3xl p-6 text-amber-50 space-y-4">
+      <div className="relative min-h-screen w-full p-4 flex items-center justify-center">
+        {renderFixedBackground()}
+        <div className="relative z-10 w-full max-w-lg bg-stone-950/85 backdrop-blur-md border border-amber-500/40 rounded-3xl p-6 text-amber-50 space-y-4">
           <div className="flex items-center justify-between">
             <button type="button" onClick={() => setScreen('welcome')} className="inline-flex items-center gap-1 text-amber-200 text-sm cursor-pointer"><ChevronLeft className="w-4 h-4" /> Voltar</button>
             <h2 className="text-lg font-bold text-amber-300">Minhas Tarefas</h2>
@@ -946,8 +964,9 @@ export default function AppAluno() {
 
   if (screen === 'howToStudy') {
     return (
-      <div className="min-h-screen w-full bg-stone-950 bg-cover bg-center p-4 flex items-center justify-center" style={{ backgroundImage: `url('${ARTE_4_URL}')` }}>
-        <div className="w-full max-w-lg bg-stone-950/85 backdrop-blur-md border border-amber-500/40 rounded-3xl p-6 text-amber-50 space-y-4">
+      <div className="relative min-h-screen w-full p-4 flex items-center justify-center">
+        {renderFixedBackground()}
+        <div className="relative z-10 w-full max-w-lg bg-stone-950/85 backdrop-blur-md border border-amber-500/40 rounded-3xl p-6 text-amber-50 space-y-4">
           <div className="flex items-center justify-between">
             <button type="button" onClick={() => setScreen('welcome')} className="inline-flex items-center gap-1 text-amber-200 text-sm cursor-pointer"><ChevronLeft className="w-4 h-4" /> Voltar</button>
             <h2 className="text-lg font-bold text-amber-300">Como Estudar</h2>

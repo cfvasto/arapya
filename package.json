@@ -1,0 +1,84 @@
+{
+
+Copy path
+name
+:
+"kwaab-edu"
+
+Copy path
+private
+:
+true
+
+Copy path
+version
+:
+"1.0.0"
+
+Copy path
+type
+:
+"module"
+
+Copy path
+
+scripts
+:
+{
+
+Copy path
+dev
+:
+"vite"
+
+Copy path
+build
+:
+"vite build"
+
+Copy path
+preview
+:
+"vite preview"
+
+Copy path
+
+dependencies
+:
+{
+
+Copy path
+firebase
+:
+"^10.12.2"
+
+Copy path
+lucide-react
+:
+"^0.395.0"
+
+Copy path
+react
+:
+"^18.3.1"
+
+Copy path
+react-dom
+:
+"^18.3.1"
+
+Copy path
+
+devDependencies
+:
+{
+
+Copy path
+@vitejs/plugin-react
+:
+"^4.3.1"
+
+Copy path
+vite
+:
+"^5.3.1"

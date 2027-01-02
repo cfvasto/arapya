@@ -12,6 +12,7 @@ import {
   BookOpen,
   Award,
   Map,
+  Compass,
   ChevronLeft,
   ChevronRight,
   CheckCircle2,
@@ -364,38 +365,106 @@ export default function AppAluno() {
       >
         <form
           onSubmit={handleStudentLogin}
-          className="w-full max-w-md bg-stone-950/85 backdrop-blur-md border border-amber-500/40 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-5 text-amber-50"
+          className="relative w-full max-w-[440px] bg-gradient-to-b from-[#2b261d]/95 via-[#1f1b14]/95 to-[#17140f]/95 backdrop-blur-md border-2 border-[#a8894c]/85 rounded-lg p-7 sm:p-9 shadow-[0_24px_60px_rgba(0,0,0,0.85),inset_0_0_24px_rgba(0,0,0,0.7)] space-y-5 text-[#f3dfb1]"
         >
-          <div className="text-center space-y-2">
-            <h2 className="text-xl font-bold text-amber-100">
+          {/* Moldura interna dupla fina */}
+          <div className="pointer-events-none absolute inset-[6px] border border-[#c8a052]/40 rounded-[4px]" />
+
+          {/* Ornamentos geométricos nos 4 cantos (estilo Tupi / grega indígena) */}
+          <svg className="pointer-events-none absolute top-[6px] left-[6px] w-7 h-7 text-[#c8a052]/80" viewBox="0 0 28 28" fill="none">
+            <path d="M1 27V1H27M1 10H10V1M5 27V14H14V5H27" stroke="currentColor" strokeWidth="1.2" />
+          </svg>
+          <svg className="pointer-events-none absolute top-[6px] right-[6px] w-7 h-7 text-[#c8a052]/80 -scale-x-100" viewBox="0 0 28 28" fill="none">
+            <path d="M1 27V1H27M1 10H10V1M5 27V14H14V5H27" stroke="currentColor" strokeWidth="1.2" />
+          </svg>
+          <svg className="pointer-events-none absolute bottom-[6px] left-[6px] w-7 h-7 text-[#c8a052]/80 -scale-y-100" viewBox="0 0 28 28" fill="none">
+            <path d="M1 27V1H27M1 10H10V1M5 27V14H14V5H27" stroke="currentColor" strokeWidth="1.2" />
+          </svg>
+          <svg className="pointer-events-none absolute bottom-[6px] right-[6px] w-7 h-7 text-[#c8a052]/80 -scale-x-100 -scale-y-100" viewBox="0 0 28 28" fill="none">
+            <path d="M1 27V1H27M1 10H10V1M5 27V14H14V5H27" stroke="currentColor" strokeWidth="1.2" />
+          </svg>
+
+          {/* Cabeçalho */}
+          <div className="relative z-10 text-center space-y-1.5 pt-1">
+            <h2 className="text-xl sm:text-2xl font-bold text-[#f5e3b8] flex items-center justify-center gap-2 tracking-wide drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]">
+              <Compass className="w-5 h-5 text-[#e6c168]" />
               Área do Explorador
             </h2>
-            <p className="text-xs sm:text-sm text-amber-100/75">
-              Digite seu código de acesso (para teste use <strong>1</strong> ou{' '}
-              <strong>ANA1A</strong>).
+            <p className="text-xs sm:text-sm text-[#d9c8a3]/85">
+              Digite seu código de acesso (ex:{' '}
+              <strong className="text-[#f5e3b8]">1</strong>,{' '}
+              <strong className="text-[#f5e3b8]">ANA1A</strong>,{' '}
+              <strong className="text-[#f5e3b8]">LUC2B</strong>)
             </p>
           </div>
 
-          <div className="space-y-2">
+          {/* Campo de Código em pedra escura */}
+          <div className="relative z-10 space-y-2">
             <input
               type="text"
               value={studentCode}
               onChange={(e) => setStudentCode(e.target.value)}
               placeholder="Ex: 1, ANA1A, LUC2B..."
-              className="w-full px-4 py-3 rounded-xl bg-stone-900 border border-amber-500/40 text-amber-50 placeholder-stone-500 focus:outline-none focus:border-amber-400 uppercase text-center text-lg font-semibold tracking-widest"
+              className="w-full px-4 py-3 rounded-[4px] bg-gradient-to-b from-[#2f2c26] to-[#23201b] border border-[#6e5f44] text-[#f5e3b8] placeholder-[#9c927d] text-center text-lg font-semibold uppercase tracking-widest shadow-[inset_0_2px_8px_rgba(0,0,0,0.75)] focus:outline-none focus:border-[#d4af5a]"
             />
             {loginError && (
               <p className="text-xs text-rose-400 text-center">{loginError}</p>
             )}
           </div>
 
-          <button
-            type="submit"
-            className="w-full flex items-center justify-center gap-2 py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-stone-950 font-bold shadow-lg transition-all cursor-pointer"
-          >
-            <Sparkles className="w-5 h-5" />
-            Entrar na Jornada
-          </button>
+          {/* Botão chanfrado bronze/âmbar dourado */}
+          <div className="relative z-10 pt-1">
+            <button
+              type="submit"
+              className="group relative w-full h-[54px] flex items-center justify-center cursor-pointer transition-transform duration-150 active:scale-[0.985]"
+            >
+              <svg
+                className="pointer-events-none absolute inset-0 w-full h-full drop-shadow-[0_6px_14px_rgba(0,0,0,0.8)]"
+                viewBox="0 0 360 54"
+                preserveAspectRatio="none"
+              >
+                <defs>
+                  <linearGradient id="kwaabAlunoGoldBorder" x1="0%" y1="0%" x2="0%" y2="100%">
+                    <stop offset="0%" stopColor="#f5d88c" />
+                    <stop offset="50%" stopColor="#c28e34" />
+                    <stop offset="100%" stopColor="#7a5116" />
+                  </linearGradient>
+                  <linearGradient id="kwaabAlunoBronzeFill" x1="0%" y1="0%" x2="0%" y2="100%">
+                    <stop offset="0%" stopColor="#c9852e" />
+                    <stop offset="48%" stopColor="#9c5d18" />
+                    <stop offset="100%" stopColor="#6b3b0d" />
+                  </linearGradient>
+                </defs>
+                {/* Contorno externo chanfrado dourado */}
+                <polygon
+                  points="20,2 340,2 358,27 340,52 20,52 2,27"
+                  fill="url(#kwaabAlunoBronzeFill)"
+                  stroke="url(#kwaabAlunoGoldBorder)"
+                  strokeWidth="2.5"
+                />
+                {/* Linha interna dourada */}
+                <polygon
+                  points="23,6 337,6 353,27 337,48 23,48 7,27"
+                  fill="none"
+                  stroke="#f5d88c"
+                  strokeOpacity="0.55"
+                  strokeWidth="1"
+                />
+                {/* Losangos dourados laterais */}
+                <polygon points="18,22 23,27 18,32 13,27" fill="url(#kwaabAlunoGoldBorder)" />
+                <polygon points="342,22 347,27 342,32 337,27" fill="url(#kwaabAlunoGoldBorder)" />
+              </svg>
+
+              {/* Brilho sutil no hover */}
+              <span className="pointer-events-none absolute inset-x-5 inset-y-1 opacity-0 group-hover:opacity-100 transition-opacity bg-gradient-to-b from-[#ffe29a]/20 to-transparent rounded-sm" />
+
+              {/* Conteúdo do botão */}
+              <span className="relative z-10 flex items-center justify-center gap-2.5 text-[#fff1d0] group-hover:text-white font-bold uppercase tracking-[0.14em] text-sm sm:text-[15px] drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">
+                <Sparkles className="w-4 h-4 text-[#ffe399]" />
+                ENTRAR NA JORNADA
+              </span>
+            </button>
+          </div>
         </form>
       </div>
     );

@@ -34,26 +34,30 @@ const ARTE_4_URL =
   'https://github.com/cfvasto/kwaab-edu/blob/main/4-vazia_inicial%20so%20imagem.webp?raw=true';
 
 // =============================================================================
-// INICIALIZAÇÃO SEGURA DO FIREBASE
+// INICIALIZAÇÃO DO FIREBASE (CONECTADO AO PROJETO KWAÁB EDU)
 // =============================================================================
-const appId =
-  typeof __app_id !== 'undefined' ? __app_id : 'kwaab-edu-preview';
+const appId = 'kwaab-edu';
+
+const firebaseConfig = {
+  apiKey: "AIzaSyBGsndw2H52FD7In0QgLbOm_dfEAP-C0Z8",
+  authDomain: "kwaab-edu.firebaseapp.com",
+  projectId: "kwaab-edu",
+  storageBucket: "kwaab-edu.firebasestorage.app",
+  messagingSenderId: "733770525150",
+  appId: "1:733770525150:web:5d73d11167b0d4a9c8154f"
+};
 
 let firebaseApp = null;
 let auth = null;
 let db = null;
 
 try {
-  if (typeof __firebase_config !== 'undefined' && __firebase_config) {
-    const firebaseConfig = JSON.parse(__firebase_config);
-    firebaseApp = initializeApp(firebaseConfig);
-    auth = getAuth(firebaseApp);
-    db = getFirestore(firebaseApp);
-  }
+  firebaseApp = initializeApp(firebaseConfig);
+  auth = getAuth(firebaseApp);
+  db = getFirestore(firebaseApp);
 } catch (e) {
-  console.warn('Firebase não inicializado (rodando em modo local):', e);
+  console.warn('Erro ao inicializar Firebase:', e);
 }
-
 // =============================================================================
 // DADOS PADRÃO (CASO NÃO HAJA CONEXÃO COM A NUVEM)
 // =============================================================================

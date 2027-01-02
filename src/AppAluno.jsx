@@ -16,9 +16,7 @@ import {
   ChevronLeft,
   ChevronRight,
   CheckCircle2,
-  RotateCcw,
   Check,
-  Scale,
 } from 'lucide-react';
 
 // =============================================================================
@@ -58,6 +56,7 @@ try {
 } catch (e) {
   console.warn('Erro ao inicializar Firebase:', e);
 }
+
 // =============================================================================
 // DADOS PADRÃO (CASO NÃO HAJA CONEXÃO COM A NUVEM)
 // =============================================================================
@@ -212,17 +211,10 @@ export default function AppAluno() {
   const [selectedTopicId, setSelectedTopicId] = useState('mat-1');
   const [selectedElement, setSelectedElement] = useState('Raízes');
   const [allowPeerVisibility, setAllowPeerVisibility] = useState(false);
-  const [trailGradeFilter, setTrailGradeFilter] = useState('Todos');
+  const [peerProfiles, setPeerProfiles] = useState({});
   const [lessonTab, setLessonTab] = useState('entenda');
   const [selectedAnswers, setSelectedAnswers] = useState({});
   const [quizChecked, setQuizChecked] = useState(false);
-
-  // Estados da animação da balança e reta numérica
-  const [balanceStep, setBalanceStep] = useState(0);
-  const [numberLineExIdx, setNumberLineExIdx] = useState(0);
-  const [nlPhase, setNlPhase] = useState('idle');
-  const [nlStartStep, setNlStartStep] = useState(0);
-  const [nlMoveStep, setNlMoveStep] = useState(0);
 
   // Autenticação e leitura em tempo real da nuvem
   useEffect(() => {
@@ -245,6 +237,14 @@ export default function AppAluno() {
     return onAuthStateChanged(auth, (u) => setUser(u));
   }, []);
 
+  // Pré-carrega as imagens de fundo assim que o app abre
+  useEffect(() => {
+    [ARTE_1_URL, ARTE_2_URL, ARTE_3_URL, ARTE_4_URL].forEach((url) => {
+      const img = new Image();
+      img.src = url;
+    });
+  }, []);
+
   useEffect(() => {
     if (!db || !user) return;
     const ref = doc(db, 'artifacts', appId, 'public', 'data', 'arapya_state', 'main');
@@ -258,6 +258,9 @@ export default function AppAluno() {
           if (data.visibleUnits) setVisibleUnits(data.visibleUnits);
           if (Array.isArray(data.balanceSteps)) setBalanceSteps(data.balanceSteps);
           if (data.studentProgress) setStudentProgress(data.studentProgress);
+          if (data.peerProfiles && typeof data.peerProfiles === 'object') {
+            setPeerProfiles(data.peerProfiles);
+          }
         }
         hasLoadedFromCloudRef.current = true;
         setCloudReady(true);
@@ -266,14 +269,36 @@ export default function AppAluno() {
     );
   }, [user]);
 
-  const saveProgressToCloud = async (updatedProgress) => {
+  const savePeerProfileToCloud = async (studentId, nextVisible, nextElement) => {
+    if (!studentId) return;
+    const nextProfile = {
+      visible: Boolean(nextVisible),
+      element: nextElement || 'Raízes',
+      classId: selectedClassId,
+      updatedAt: Date.now(),
+    };
+    const updatedProfiles = {
+      ...peerProfiles,
+      [studentId]: nextProfile,
+    };
+    setPeerProfiles(updatedProfiles);
+
     if (!db || !user || !hasLoadedFromCloudRef.current) return;
     try {
       setCloudSaving(true);
       const ref = doc(db, 'artifacts', appId, 'public', 'data', 'arapya_state', 'main');
-      await setDoc(ref, { studentProgress: updatedProgress, updatedAt: Date.now() }, { merge: true });
+      await setDoc(
+        ref,
+        {
+          peerProfiles: {
+            [studentId]: nextProfile,
+          },
+          updatedAt: Date.now(),
+        },
+        { merge: true }
+      );
     } catch (e) {
-      console.error('Erro ao salvar progresso:', e);
+      console.error('Erro ao salvar perfil de colega:', e);
     } finally {
       setCloudSaving(false);
     }
@@ -283,20 +308,8 @@ export default function AppAluno() {
     ? studentProgress[currentStudent.id] || []
     : [];
 
-  const markTopicCompleted = (topicId) => {
-    if (!currentStudent?.id) return;
-    const list = studentProgress[currentStudent.id] || [];
-    if (list.includes(topicId)) return;
-    const updated = { ...studentProgress, [currentStudent.id]: [...list, topicId] };
-    setStudentProgress(updated);
-    saveProgressToCloud(updated);
-  };
-
   const selectedSubject =
     subjects.find((s) => s.id === selectedSubjectId) || subjects[0];
-  const selectedTopic =
-    selectedSubject?.topics?.find((t) => t.id === selectedTopicId) ||
-    selectedSubject?.topics?.[0];
 
   const handleStudentLogin = (e) => {
     e.preventDefault();
@@ -317,44 +330,17 @@ export default function AppAluno() {
     if (foundStudent) {
       setCurrentStudent(foundStudent);
       setSelectedClassId(foundClassId);
+      const savedProfile = peerProfiles[foundStudent.id];
+      if (savedProfile) {
+        setAllowPeerVisibility(Boolean(savedProfile.visible));
+        if (savedProfile.element) setSelectedElement(savedProfile.element);
+      } else {
+        setAllowPeerVisibility(false);
+      }
       setLoginError('');
       setScreen('welcome');
     } else {
       setLoginError('Código não encontrado. Tente 1, ANA1A, LUC2B ou MAR3C.');
-    }
-  };
-
-  // Helpers da Reta Numérica
-  const resetNumberLine = (idx) => {
-    setNumberLineExIdx(idx);
-    setNlPhase('idle');
-    setNlStartStep(0);
-    setNlMoveStep(0);
-  };
-
-  const runNumberLineStart = () => {
-    const ex = NUMBER_LINE_EXAMPLES[numberLineExIdx];
-    const target = Math.abs(ex.start);
-    setNlPhase('start');
-    setNlStartStep(0);
-    setNlMoveStep(0);
-    for (let i = 1; i <= target; i++) {
-      setTimeout(() => setNlStartStep(i), i * 280);
-    }
-  };
-
-  const runNumberLineMove = () => {
-    const ex = NUMBER_LINE_EXAMPLES[numberLineExIdx];
-    const target = Math.abs(ex.delta);
-    setNlPhase('move');
-    setNlMoveStep(0);
-    for (let i = 1; i <= target; i++) {
-      setTimeout(() => {
-        setNlMoveStep(i);
-        if (i === target) {
-          setTimeout(() => setNlPhase('result'), 350);
-        }
-      }, i * 320);
     }
   };
 
@@ -371,10 +357,8 @@ export default function AppAluno() {
           onSubmit={handleStudentLogin}
           className="relative w-full max-w-[440px] bg-gradient-to-b from-[#2b261d]/95 via-[#1f1b14]/95 to-[#17140f]/95 backdrop-blur-md border-2 border-[#a8894c]/85 rounded-lg p-7 sm:p-9 shadow-[0_24px_60px_rgba(0,0,0,0.85),inset_0_0_24px_rgba(0,0,0,0.7)] space-y-5 text-[#f3dfb1]"
         >
-          {/* Moldura interna dupla fina */}
           <div className="pointer-events-none absolute inset-[6px] border border-[#c8a052]/40 rounded-[4px]" />
 
-          {/* Ornamentos geométricos nos 4 cantos (estilo Tupi / grega indígena) */}
           <svg className="pointer-events-none absolute top-[6px] left-[6px] w-7 h-7 text-[#c8a052]/80" viewBox="0 0 28 28" fill="none">
             <path d="M1 27V1H27M1 10H10V1M5 27V14H14V5H27" stroke="currentColor" strokeWidth="1.2" />
           </svg>
@@ -388,9 +372,8 @@ export default function AppAluno() {
             <path d="M1 27V1H27M1 10H10V1M5 27V14H14V5H27" stroke="currentColor" strokeWidth="1.2" />
           </svg>
 
-          {/* Cabeçalho */}
           <div className="relative z-10 text-center space-y-1.5 pt-1">
-            <h2 className="text-xl sm:text-2xl font-bold text-[#f5e3b8] flex items-center justify-center gap-2 tracking-wide drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]">
+            <h2 className="text-xl sm:text-2xl font-bold text-[#f5e3b8] flex items-center justify-center gap-2 tracking-wide">
               <Compass className="w-5 h-5 text-[#e6c168]" />
               Área do Explorador
             </h2>
@@ -402,21 +385,19 @@ export default function AppAluno() {
             </p>
           </div>
 
-          {/* Campo de Código em pedra escura */}
           <div className="relative z-10 space-y-2">
             <input
               type="text"
               value={studentCode}
               onChange={(e) => setStudentCode(e.target.value)}
               placeholder="Ex: 1, ANA1A, LUC2B..."
-              className="w-full px-4 py-3 rounded-[4px] bg-gradient-to-b from-[#2f2c26] to-[#23201b] border border-[#6e5f44] text-[#f5e3b8] placeholder-[#9c927d] text-center text-lg font-semibold uppercase tracking-widest shadow-[inset_0_2px_8px_rgba(0,0,0,0.75)] focus:outline-none focus:border-[#d4af5a]"
+              className="w-full px-4 py-3 rounded-[4px] bg-gradient-to-b from-[#2f2c26] to-[#23201b] border border-[#6e5f44] text-[#f5e3b8] placeholder-[#9c927d] text-center text-lg font-semibold uppercase tracking-widest focus:outline-none focus:border-[#d4af5a]"
             />
             {loginError && (
               <p className="text-xs text-rose-400 text-center">{loginError}</p>
             )}
           </div>
 
-          {/* Botão chanfrado bronze/âmbar dourado */}
           <div className="relative z-10 pt-1">
             <button
               type="submit"
@@ -439,14 +420,12 @@ export default function AppAluno() {
                     <stop offset="100%" stopColor="#6b3b0d" />
                   </linearGradient>
                 </defs>
-                {/* Contorno externo chanfrado dourado */}
                 <polygon
                   points="20,2 340,2 358,27 340,52 20,52 2,27"
                   fill="url(#kwaabAlunoBronzeFill)"
                   stroke="url(#kwaabAlunoGoldBorder)"
                   strokeWidth="2.5"
                 />
-                {/* Linha interna dourada */}
                 <polygon
                   points="23,6 337,6 353,27 337,48 23,48 7,27"
                   fill="none"
@@ -454,16 +433,10 @@ export default function AppAluno() {
                   strokeOpacity="0.55"
                   strokeWidth="1"
                 />
-                {/* Losangos dourados laterais */}
                 <polygon points="18,22 23,27 18,32 13,27" fill="url(#kwaabAlunoGoldBorder)" />
                 <polygon points="342,22 347,27 342,32 337,27" fill="url(#kwaabAlunoGoldBorder)" />
               </svg>
-
-              {/* Brilho sutil no hover */}
-              <span className="pointer-events-none absolute inset-x-5 inset-y-1 opacity-0 group-hover:opacity-100 transition-opacity bg-gradient-to-b from-[#ffe29a]/20 to-transparent rounded-sm" />
-
-              {/* Conteúdo do botão */}
-              <span className="relative z-10 flex items-center justify-center gap-2.5 text-[#fff1d0] group-hover:text-white font-bold uppercase tracking-[0.14em] text-sm sm:text-[15px] drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">
+              <span className="relative z-10 flex items-center justify-center gap-2.5 text-[#fff1d0] group-hover:text-white font-bold uppercase tracking-[0.14em] text-sm sm:text-[15px]">
                 <Sparkles className="w-4 h-4 text-[#ffe399]" />
                 ENTRAR NA JORNADA
               </span>
@@ -479,6 +452,11 @@ export default function AppAluno() {
   // =========================================================================
   if (screen === 'welcome') {
     const currentClass = classes[selectedClassId] || Object.values(classes)[0];
+    const visiblePeers = allowPeerVisibility
+      ? (currentClass?.students || []).filter(
+          (st) => st.id !== currentStudent?.id && peerProfiles[st.id]?.visible
+        )
+      : [];
     return (
       <div
         className="min-h-screen w-full bg-stone-950 bg-cover bg-center flex items-center justify-center p-4"
@@ -538,13 +516,60 @@ export default function AppAluno() {
             <input
               type="checkbox"
               checked={allowPeerVisibility}
-              onChange={(e) => setAllowPeerVisibility(e.target.checked)}
+              onChange={(e) => {
+                const checked = e.target.checked;
+                setAllowPeerVisibility(checked);
+                savePeerProfileToCloud(currentStudent?.id, checked, selectedElement);
+              }}
               className="mt-1 w-4 h-4 accent-amber-500 rounded"
             />
             <span className="text-xs sm:text-sm text-amber-100/90">
               <strong className="text-amber-300">Ver e ser visto pelos colegas:</strong> compartilha seu avatar e progresso com a turma.
             </span>
           </label>
+
+          {allowPeerVisibility && (
+            <div className="p-4 rounded-2xl bg-stone-900/80 border border-amber-500/30 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-bold text-amber-300">
+                  Colegas da turma ({currentClass?.name})
+                </h3>
+                <span className="text-xs text-emerald-300 font-semibold">
+                  {visiblePeers.length} online
+                </span>
+              </div>
+              {visiblePeers.length === 0 ? (
+                <p className="text-xs text-stone-400">
+                  Nenhum colega da sua turma ativou esta opção ainda.
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {visiblePeers.map((peer) => {
+                    const peerProfile = peerProfiles[peer.id] || {};
+                    const peerDone = (studentProgress[peer.id] || []).length;
+                    return (
+                      <div
+                        key={peer.id}
+                        className="p-3 rounded-xl bg-stone-950/90 border border-amber-500/25 flex items-center justify-between gap-2"
+                      >
+                        <div className="min-w-0">
+                          <div className="text-sm font-bold text-amber-100 truncate">
+                            {peer.name}
+                          </div>
+                          <div className="text-[11px] text-amber-300/80">
+                            Elemento: {peerProfile.element || 'Raízes'}
+                          </div>
+                        </div>
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-bold shrink-0">
+                          {peerDone} tópico(s)
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="flex justify-center">
             <button
@@ -569,35 +594,168 @@ export default function AppAluno() {
   // TELA: AVATAR
   // =========================================================================
   if (screen === 'avatar') {
+    const elementConfigs = {
+      Vento: {
+        label: 'Vento',
+        title: 'Espírito das Brisas',
+        desc: 'Ágil e curioso, guia-se pelas correntes do céu.',
+        ring: 'border-sky-300/70 shadow-sky-500/30',
+        bg: 'from-sky-900/70 via-cyan-950/80 to-stone-950',
+        accent: '#7dd3fc',
+        accentDark: '#0284c7',
+        badge: 'bg-sky-500/20 text-sky-200 border-sky-400/50',
+      },
+      Raízes: {
+        label: 'Raízes',
+        title: 'Guardião da Mata',
+        desc: 'Firme e sábio, conecta o saber à terra viva.',
+        ring: 'border-emerald-300/70 shadow-emerald-500/30',
+        bg: 'from-emerald-900/70 via-green-950/80 to-stone-950',
+        accent: '#6ee7b7',
+        accentDark: '#059669',
+        badge: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/50',
+      },
+      Águas: {
+        label: 'Águas',
+        title: 'Navegador dos Rios',
+        desc: 'Fluido e atento, descobre caminhos profundos.',
+        ring: 'border-blue-300/70 shadow-blue-500/30',
+        bg: 'from-blue-900/70 via-indigo-950/80 to-stone-950',
+        accent: '#93c5fd',
+        accentDark: '#2563eb',
+        badge: 'bg-blue-500/20 text-blue-200 border-blue-400/50',
+      },
+      Fogo: {
+        label: 'Fogo',
+        title: 'Chama do Saber',
+        desc: 'Corajoso e vibrante, ilumina os desafios.',
+        ring: 'border-orange-300/70 shadow-orange-500/30',
+        bg: 'from-orange-900/70 via-amber-950/80 to-stone-950',
+        accent: '#fdba74',
+        accentDark: '#ea580c',
+        badge: 'bg-orange-500/20 text-orange-200 border-orange-400/50',
+      },
+    };
+
     const elements = ['Vento', 'Raízes', 'Águas', 'Fogo'];
+    const activeCfg = elementConfigs[selectedElement] || elementConfigs['Raízes'];
+
     return (
       <div
         className="min-h-screen w-full bg-stone-950 bg-cover bg-center flex items-center justify-center p-4"
         style={{ backgroundImage: `url('${ARTE_3_URL}')` }}
       >
-        <div className="w-full max-w-lg bg-stone-950/85 backdrop-blur-md border border-amber-500/40 rounded-3xl p-6 shadow-2xl text-amber-50 space-y-5">
-          <div className="text-center">
+        <div className="w-full max-w-lg bg-stone-950/88 backdrop-blur-md border border-amber-500/40 rounded-3xl p-6 shadow-2xl text-amber-50 space-y-5">
+          <div className="text-center space-y-1">
             <h2 className="text-2xl font-bold text-amber-300">Escolha seu Elemento</h2>
-            <p className="text-sm text-amber-100/75">
-              Elemento atual: <strong className="text-amber-300">{selectedElement}</strong>
+            <p className="text-xs sm:text-sm text-amber-100/75">
+              Toque em um elemento para transformar seu avatar.
             </p>
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            {elements.map((el) => (
-              <button
-                type="button"
-                key={el}
-                onClick={() => setSelectedElement(el)}
-                className={`p-4 rounded-2xl border font-bold cursor-pointer ${
-                  selectedElement === el
-                    ? 'bg-amber-500 text-stone-950 border-amber-300'
-                    : 'bg-stone-900/80 text-amber-100 border-amber-500/30'
-                }`}
-              >
-                {el}
-              </button>
-            ))}
+
+          <div
+            className={`relative mx-auto w-full max-w-xs rounded-3xl bg-gradient-to-b ${activeCfg.bg} border-2 ${activeCfg.ring} shadow-2xl p-5 flex flex-col items-center gap-3 transition-all duration-300`}
+          >
+            <svg viewBox="0 0 180 180" className="w-36 h-36 drop-shadow-[0_10px_20px_rgba(0,0,0,0.65)]">
+              <circle cx="90" cy="90" r="76" fill={activeCfg.accentDark} fillOpacity="0.22" stroke={activeCfg.accent} strokeWidth="2" strokeDasharray={selectedElement === 'Vento' ? '10 6' : 'none'} />
+
+              {selectedElement === 'Vento' && (
+                <g fill="none" stroke={activeCfg.accent} strokeWidth="3.5" strokeLinecap="round">
+                  <path d="M22 86 C38 66, 52 72, 58 84" />
+                  <path d="M18 100 C36 86, 50 92, 56 102" />
+                  <path d="M158 86 C142 66, 128 72, 122 84" />
+                  <path d="M162 100 C144 86, 130 92, 124 102" />
+                  <path d="M90 22 C82 36, 84 46, 90 52 C96 46, 98 36, 90 22 Z" fill={activeCfg.accent} fillOpacity="0.85" />
+                </g>
+              )}
+
+              {selectedElement === 'Raízes' && (
+                <g>
+                  <path d="M90 20 C76 34, 76 50, 90 56 C104 50, 104 34, 90 20 Z" fill="#34d399" />
+                  <path d="M58 46 C44 40, 38 52, 52 64 C62 60, 64 52, 58 46 Z" fill="#10b981" />
+                  <path d="M122 46 C136 40, 142 52, 128 64 C118 60, 116 52, 122 46 Z" fill="#10b981" />
+                  <path d="M50 144 C44 156, 36 160, 30 162" stroke="#6ee7b7" strokeWidth="4" strokeLinecap="round" fill="none" />
+                  <path d="M130 144 C136 156, 144 160, 150 162" stroke="#6ee7b7" strokeWidth="4" strokeLinecap="round" fill="none" />
+                </g>
+              )}
+
+              {selectedElement === 'Águas' && (
+                <g>
+                  <path d="M90 18 C78 36, 74 44, 74 50 A16 16 0 0 0 106 50 C106 44, 102 36, 90 18 Z" fill="#60a5fa" stroke="#dbeafe" strokeWidth="2" />
+                  <path d="M22 126 Q38 112 52 126 T82 126" stroke="#93c5fd" strokeWidth="3.5" fill="none" strokeLinecap="round" />
+                  <path d="M98 126 Q114 112 128 126 T158 126" stroke="#93c5fd" strokeWidth="3.5" fill="none" strokeLinecap="round" />
+                </g>
+              )}
+
+              {selectedElement === 'Fogo' && (
+                <g>
+                  <path d="M90 14 C72 34, 68 48, 76 58 C82 50, 86 44, 90 36 C94 44, 98 50, 104 58 C112 48, 108 34, 90 14 Z" fill="#fb923c" />
+                  <path d="M54 68 C42 54, 46 42, 58 48 C58 56, 62 62, 62 68 Z" fill="#f97316" />
+                  <path d="M126 68 C138 54, 134 42, 122 48 C122 56, 118 62, 118 68 Z" fill="#f97316" />
+                  <circle cx="34" cy="78" r="4" fill="#fde047" />
+                  <circle cx="146" cy="78" r="4" fill="#fde047" />
+                </g>
+              )}
+
+              <path
+                d="M48 156 C52 122, 68 112, 90 112 C112 112, 128 122, 132 156 Z"
+                fill={activeCfg.accentDark}
+                stroke={activeCfg.accent}
+                strokeWidth="2.5"
+              />
+              <polygon points="90,124 98,136 90,148 82,136" fill={activeCfg.accent} />
+              <circle cx="90" cy="84" r="30" fill="#c68b59" stroke={activeCfg.accent} strokeWidth="2.5" />
+              <circle cx="79" cy="82" r="3.2" fill="#1c1917" />
+              <circle cx="101" cy="82" r="3.2" fill="#1c1917" />
+              <path
+                d={selectedElement === 'Fogo' ? 'M80 96 Q90 104 100 96' : 'M81 95 Q90 102 99 95'}
+                stroke="#1c1917"
+                strokeWidth="2.5"
+                fill="none"
+                strokeLinecap="round"
+              />
+              <path d="M62 72 Q90 64 118 72" stroke={activeCfg.accent} strokeWidth="4" fill="none" strokeLinecap="round" />
+            </svg>
+
+            <div className="text-center space-y-1">
+              <span className={`inline-block px-3 py-0.5 rounded-full border text-xs font-bold ${activeCfg.badge}`}>
+                {activeCfg.label} · {activeCfg.title}
+              </span>
+              <p className="text-xs text-stone-300 max-w-[240px]">
+                {activeCfg.desc}
+              </p>
+            </div>
           </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            {elements.map((el) => {
+              const cfg = elementConfigs[el];
+              const isSelected = selectedElement === el;
+              return (
+                <button
+                  type="button"
+                  key={el}
+                  onClick={() => {
+                    setSelectedElement(el);
+                    if (allowPeerVisibility && currentStudent?.id) {
+                      savePeerProfileToCloud(currentStudent.id, allowPeerVisibility, el);
+                    }
+                  }}
+                  className={`p-3.5 rounded-2xl border font-bold transition-all cursor-pointer flex flex-col items-center gap-0.5 ${
+                    isSelected
+                      ? 'bg-amber-500 text-stone-950 border-amber-300 shadow-lg scale-[1.02]'
+                      : 'bg-stone-900/80 text-amber-100 border-amber-500/30 hover:border-amber-400'
+                  }`}
+                >
+                  <span>{el}</span>
+                  <span className={`text-[10px] font-medium ${isSelected ? 'text-stone-900' : 'text-stone-400'}`}>
+                    {cfg.title}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
           <div className="flex justify-between pt-2">
             <button
               type="button"
@@ -692,11 +850,12 @@ export default function AppAluno() {
   // =========================================================================
   if (screen === 'trail') {
     const topics = selectedSubject?.topics || [];
-    const grades = ['Todos', '6º Ano', '7º Ano', '8º Ano', '9º Ano'];
     const filteredTopics = topics.filter((topic) => {
       const unitOk = visibleUnits[topic.unit || 'Unidade I'] !== false;
-      const gradeOk = trailGradeFilter === 'Todos' || (topic.grade || '7º Ano') === trailGradeFilter;
-      return unitOk && gradeOk;
+      const classOk = !Array.isArray(topic.allowedClasses)
+        ? true
+        : topic.allowedClasses.includes(selectedClassId);
+      return unitOk && classOk;
     });
 
     return (
@@ -718,244 +877,45 @@ export default function AppAluno() {
             <span className="text-xs text-amber-200/80">{filteredTopics.length} assunto(s)</span>
           </div>
 
-          <div className="flex flex-wrap gap-1.5 p-3 rounded-2xl bg-stone-900/80 border border-stone-800">
-            {grades.map((g) => (
-              <button
-                type="button"
-                key={g}
-                onClick={() => setTrailGradeFilter(g)}
-                className={`px-2.5 py-1 rounded-lg text-xs font-bold border cursor-pointer ${
-                  trailGradeFilter === g
-                    ? 'bg-amber-500 text-stone-950 border-amber-300'
-                    : 'bg-stone-950 text-stone-300 border-stone-700'
-                }`}
-              >
-                {g}
-              </button>
-            ))}
-          </div>
-
-          <div className="space-y-3">
-            {filteredTopics.map((topic) => {
-              const isDone = myDoneTopics.includes(topic.id);
-              return (
-                <button
-                  type="button"
-                  key={topic.id}
-                  onClick={() => {
-                    setSelectedTopicId(topic.id);
-                    setLessonTab('entenda');
-                    setSelectedAnswers({});
-                    setQuizChecked(false);
-                    setScreen('lesson');
-                  }}
-                  className="w-full text-left p-4 rounded-2xl bg-stone-900/90 border border-amber-500/35 hover:border-amber-400 flex items-center justify-between gap-3 cursor-pointer"
-                >
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <span className="text-base font-bold text-amber-200">{topic.title}</span>
-                      {isDone && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">
-                          <Check className="w-3 h-3" /> Concluído
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-xs text-stone-400">{topic.description}</p>
-                    <div className="text-[11px] text-amber-300/75">
-                      {topic.unit || 'Unidade I'} · {topic.duration || '15 min'} · +{topic.xp || 100} XP
-                    </div>
-                  </div>
-                  <ChevronRight className="w-5 h-5 text-amber-300 shrink-0" />
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  // =========================================================================
-  // TELA: LIÇÃO / TÓPICO
-  // =========================================================================
-  if (screen === 'lesson' && selectedTopic) {
-    const step = balanceSteps[balanceStep] || balanceSteps[0];
-    const nlExample = NUMBER_LINE_EXAMPLES[numberLineExIdx] || NUMBER_LINE_EXAMPLES[0];
-    const nlNumbers = [-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5];
-    const isMovingLeft = nlExample.delta < 0;
-    const startDir = nlExample.start >= 0 ? 1 : -1;
-    const moveDir = nlExample.delta >= 0 ? 1 : -1;
-    const startLitNumbers = Array.from({ length: nlStartStep }, (_, i) => (i + 1) * startDir);
-    const moveLitNumbers = Array.from({ length: nlMoveStep }, (_, i) => nlExample.start + (i + 1) * moveDir);
-
-    return (
-      <div
-        className="min-h-screen w-full bg-stone-950 bg-cover bg-center p-4 sm:p-6 flex flex-col items-center"
-        style={{ backgroundImage: `url('${ARTE_2_URL}')` }}
-      >
-        <div className="w-full max-w-3xl bg-stone-950/88 backdrop-blur-md border border-amber-500/40 rounded-3xl p-5 sm:p-6 shadow-2xl text-amber-50 space-y-5">
-          <div className="flex items-center justify-between">
-            <button
-              type="button"
-              onClick={() => setScreen('trail')}
-              className="inline-flex items-center gap-1.5 text-amber-200 text-sm cursor-pointer"
-            >
-              <ChevronLeft className="w-4 h-4" /> Trilha
-            </button>
-            <span className="text-xs font-semibold px-3 py-1 rounded-full bg-amber-500/20 text-amber-300">
-              {selectedSubject.name}
-            </span>
-          </div>
-
-          <div>
-            <h1 className="text-2xl font-bold text-amber-300">{selectedTopic.title}</h1>
-            <p className="text-xs sm:text-sm text-stone-300">{selectedTopic.description}</p>
-          </div>
-
-          <div className="flex gap-2 border-b border-stone-800 pb-3">
-            <button
-              type="button"
-              onClick={() => setLessonTab('entenda')}
-              className={`px-4 py-2 rounded-xl text-sm font-bold cursor-pointer ${
-                lessonTab === 'entenda' ? 'bg-amber-500 text-stone-950' : 'bg-stone-900 text-stone-300'
-              }`}
-            >
-              Entenda
-            </button>
-            <button
-              type="button"
-              onClick={() => setLessonTab('exercicios')}
-              className={`px-4 py-2 rounded-xl text-sm font-bold cursor-pointer ${
-                lessonTab === 'exercicios' ? 'bg-amber-500 text-stone-950' : 'bg-stone-900 text-stone-300'
-              }`}
-            >
-              Exercícios ({selectedTopic.questions?.length || 0})
-            </button>
-          </div>
-
-          {lessonTab === 'entenda' ? (
-            <div className="space-y-5">
-              <p className="text-sm sm:text-base text-amber-100/90 leading-relaxed bg-stone-900/70 p-4 rounded-2xl border border-stone-800">
-                {selectedTopic.explanation}
-              </p>
-
-              {selectedTopic.hasNumberLineAnimation && (
-                <div className="p-4 rounded-2xl bg-stone-900/90 border border-amber-500/40 space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-bold text-amber-300 text-sm">Reta Numérica (-5 a +5)</span>
-                    <div className="flex gap-1.5">
-                      {NUMBER_LINE_EXAMPLES.map((ex, idx) => (
-                        <button
-                          type="button"
-                          key={ex.id}
-                          onClick={() => resetNumberLine(idx)}
-                          className={`px-2 py-1 rounded-lg text-xs font-mono font-bold border cursor-pointer ${
-                            idx === numberLineExIdx ? 'bg-amber-500 text-stone-950 border-amber-300' : 'bg-stone-950 text-amber-100 border-stone-700'
-                          }`}
-                        >
-                          {ex.equation}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  <div className="flex items-center justify-between px-2 py-2 overflow-x-auto">
-                    {nlNumbers.map((num) => {
-                      const isStartLit = nlPhase !== 'idle' && num !== 0 && startLitNumbers.includes(num);
-                      const isMoveLit = (nlPhase === 'move' || nlPhase === 'result') && moveLitNumbers.includes(num);
-                      const isResult = nlPhase === 'result' && num === nlExample.result;
-                      let style = 'bg-stone-950 text-stone-400 border-stone-700';
-                      if (isResult) style = 'bg-emerald-500 text-stone-950 border-emerald-200 scale-110 font-extrabold';
-                      else if (isMoveLit) style = isMovingLeft ? 'bg-rose-500 text-white border-rose-200 font-bold' : 'bg-sky-500 text-white border-sky-200 font-bold';
-                      else if (isStartLit) style = 'bg-amber-400 text-stone-950 border-amber-200 font-bold';
-                      return (
-                        <div key={num} className={`w-8 h-8 rounded-full border-2 flex items-center justify-center text-xs font-mono ${style}`}>
-                          {num}
-                        </div>
-                      );
-                    })}
-                  </div>
-                  <div className="flex items-center justify-center gap-2">
-                    <button type="button" onClick={() => resetNumberLine(numberLineExIdx)} className="px-3 py-1.5 rounded-lg bg-stone-800 text-amber-300 text-xs font-semibold cursor-pointer">
-                      <RotateCcw className="w-3.5 h-3.5 inline mr-1" /> Reiniciar
-                    </button>
-                    {nlPhase === 'idle' && (
-                      <button type="button" onClick={runNumberLineStart} className="px-4 py-1.5 rounded-lg bg-amber-500 text-stone-950 text-xs font-bold cursor-pointer">
-                        INICIAR
-                      </button>
-                    )}
-                    {nlPhase === 'start' && (
-                      <button type="button" onClick={runNumberLineMove} className="px-4 py-1.5 rounded-lg bg-rose-500 text-white text-xs font-bold cursor-pointer">
-                        PRÓXIMO
-                      </button>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {selectedTopic.hasBalanceAnimation && (
-                <div className="p-4 rounded-2xl bg-stone-900/90 border border-sky-500/40 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="inline-flex items-center gap-2 font-bold text-sky-300 text-sm">
-                      <Scale className="w-4 h-4" /> {step.title}
-                    </span>
-                    <span className="font-mono text-xs text-sky-200">{step.equation}</span>
-                  </div>
-                  <p className="text-xs text-sky-100/90 text-center">{step.note}</p>
-                  <div className="flex justify-center gap-2">
-                    <button type="button" onClick={() => setBalanceStep((p) => Math.max(0, p - 1))} disabled={balanceStep === 0} className="px-3 py-1 rounded bg-stone-800 text-xs cursor-pointer disabled:opacity-40">Anterior</button>
-                    <button type="button" onClick={() => setBalanceStep((p) => Math.min(balanceSteps.length - 1, p + 1))} disabled={balanceStep === balanceSteps.length - 1} className="px-3 py-1 rounded bg-sky-500 text-stone-950 font-bold text-xs cursor-pointer disabled:opacity-40">Próximo</button>
-                  </div>
-                </div>
-              )}
+          {filteredTopics.length === 0 ? (
+            <div className="p-6 rounded-2xl bg-stone-900/80 border border-stone-800 text-center text-sm text-stone-400">
+              Nenhum assunto disponibilizado pelo professor nesta matéria ainda.
             </div>
           ) : (
-            <div className="space-y-4">
-              {(selectedTopic.questions || []).map((question, qIdx) => {
-                const chosen = selectedAnswers[qIdx];
-                const isCorrect = chosen === question.answer;
+            <div className="space-y-3">
+              {filteredTopics.map((topic) => {
+                const isDone = myDoneTopics.includes(topic.id);
                 return (
-                  <div key={qIdx} className="p-4 rounded-2xl bg-stone-900/80 border border-stone-800 space-y-3">
-                    <p className="font-semibold text-sm text-amber-100">{qIdx + 1}. {question.q}</p>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      {question.options.map((opt, oIdx) => {
-                        let style = 'bg-stone-950 border-stone-700 text-stone-200';
-                        if (chosen === oIdx) {
-                          style = quizChecked
-                            ? isCorrect
-                              ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200'
-                              : 'bg-rose-500/20 border-rose-400 text-rose-200'
-                            : 'bg-amber-500/20 border-amber-400 text-amber-200';
-                        } else if (quizChecked && oIdx === question.answer) {
-                          style = 'bg-emerald-500/15 border-emerald-500/60 text-emerald-300';
-                        }
-                        return (
-                          <button
-                            type="button"
-                            key={oIdx}
-                            onClick={() => {
-                              setSelectedAnswers((prev) => ({ ...prev, [qIdx]: oIdx }));
-                              setQuizChecked(false);
-                            }}
-                            className={`text-left px-3 py-2 rounded-xl border text-xs sm:text-sm cursor-pointer ${style}`}
-                          >
-                            {opt}
-                          </button>
-                        );
-                      })}
+                  <button
+                    type="button"
+                    key={topic.id}
+                    onClick={() => {
+                      setSelectedTopicId(topic.id);
+                      setLessonTab('entenda');
+                      setSelectedAnswers({});
+                      setQuizChecked(false);
+                      setScreen('lesson');
+                    }}
+                    className="w-full text-left p-4 rounded-2xl bg-stone-900/90 border border-amber-500/35 hover:border-amber-400 flex items-center justify-between gap-3 cursor-pointer"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <span className="text-base font-bold text-amber-200">{topic.title}</span>
+                        {isDone && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">
+                            <Check className="w-3 h-3" /> Concluído
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-stone-400">{topic.description}</p>
+                      <div className="text-[11px] text-amber-300/75">
+                        {topic.unit || 'Unidade I'} · {topic.duration || '15 min'} · +{topic.xp || 100} XP
+                      </div>
                     </div>
-                  </div>
+                    <ChevronRight className="w-5 h-5 text-amber-300 shrink-0" />
+                  </button>
                 );
               })}
-              <button
-                type="button"
-                onClick={() => {
-                  setQuizChecked(true);
-                  markTopicCompleted(selectedTopic.id);
-                }}
-                className="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-stone-950 font-bold text-sm cursor-pointer"
-              >
-                Verificar Respostas
-              </button>
             </div>
           )}
         </div>
